@@ -1,7 +1,9 @@
 import crypto from "node:crypto";
 
 const MAIL_API = "https://api.mail.tm";
+const TEMPM_IO_API = "https://api.internal.temp-mail.io/api/v3";
 const GUERRILLA_API = "https://api.guerrillamail.com/ajax.php";
+const TMIO_PREFIX = "tmio:";
 const GM_PREFIX = "gm:";
 const SESSION_SECRET = process.env.SESSION_SECRET;
 
@@ -82,6 +84,63 @@ function randomPassword() {
 
 function randomLocalPart() {
   return `quiet-${crypto.randomBytes(8).toString("hex")}`;
+}
+
+type TempMailIoMessage = {
+  id: string;
+  from?: string;
+  subject?: string;
+  body_text?: string;
+  body_html?: string;
+  created_at?: string;
+};
+
+function parseFromHeader(from: string | undefined) {
+  const raw = (from ?? "").trim();
+  const match = raw.match(/^(.*?)\s*<([^>]+)>$/);
+  if (match) {
+    return {
+      name: match[1].replace(/^["']|["']$/g, "").trim() || match[2].trim(),
+      address: match[2].trim(),
+    };
+  }
+  return { name: raw, address: raw };
+}
+
+async function tempMailIoRequest<T>(path: string, init?: RequestInit): Promise<ProviderResponse<T>> {
+  const response = await fetch(`${TEMPM_IO_API}${path}`, {
+    ...init,
+    headers: {
+      accept: "application/json",
+      "user-agent": "ZipMail/1.0",
+      ...(init?.body ? { "content-type": "application/json" } : {}),
+      ...init?.headers,
+    },
+  });
+  const text = await response.text();
+  let data: T;
+  try {
+    data = (text ? JSON.parse(text) : {}) as T;
+  } catch {
+    data = {} as T;
+  }
+  return { response, data };
+}
+
+async function createTempMailIoMailbox() {
+  const result = await tempMailIoRequest<{ email?: string; token?: string }>("/email/new", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+  if (!result.response.ok || !result.data.email || !result.data.token) {
+    throw new Error(`temp-mail.io mailbox creation failed (${result.response.status}).`);
+  }
+  return {
+    address: result.data.email,
+    providerAccountId: `${TMIO_PREFIX}${result.data.email}`,
+    providerToken: encrypt(result.data.token),
+    providerPassword: encrypt(result.data.token),
+  };
 }
 
 type GuerrillaMessage = {
@@ -172,7 +231,11 @@ export async function createProviderMailbox() {
   try {
     return await createMailTmMailbox();
   } catch {
-    return await createGuerrillaMailbox();
+    try {
+      return await createTempMailIoMailbox();
+    } catch {
+      return await createGuerrillaMailbox();
+    }
   }
 }
 
@@ -183,6 +246,30 @@ export async function fetchProviderMessages(
   accountId?: string,
 ) {
   let token = decrypt(encryptedToken);
+
+  if (accountId?.startsWith(TMIO_PREFIX)) {
+    const result = await tempMailIoRequest<TempMailIoMessage[]>(
+      `/email/${encodeURIComponent(address)}/messages`,
+    );
+    if (!result.response.ok) {
+      throw new Error(`temp-mail.io message refresh failed (${result.response.status}).`);
+    }
+    const list = Array.isArray(result.data) ? result.data : [];
+    const messages: ProviderMessage[] = list.map((item) => {
+      const text = item.body_text ?? "";
+      return {
+        id: `${TMIO_PREFIX}${address}:${item.id}`,
+        from: parseFromHeader(item.from),
+        subject: item.subject ?? "",
+        intro: text.slice(0, 180),
+        text,
+        html: item.body_html ?? undefined,
+        createdAt: item.created_at ?? new Date().toISOString(),
+        seen: false,
+      };
+    });
+    return { messages, encryptedToken };
+  }
 
   if (accountId?.startsWith(GM_PREFIX)) {
     const result = await guerrillaRequest<{ list?: GuerrillaMessage[]; sid_token?: string }>({
@@ -238,6 +325,9 @@ export async function fetchProviderMessages(
 }
 
 export async function fetchProviderMessage(token: string, messageId: string, accountId?: string) {
+  if (accountId?.startsWith(TMIO_PREFIX) || messageId.startsWith(TMIO_PREFIX)) {
+    return null;
+  }
   if (accountId?.startsWith(GM_PREFIX) || messageId.startsWith(GM_PREFIX)) {
     const rawId = messageId.split(":").pop() ?? messageId;
     const result = await guerrillaRequest<GuerrillaMessage>({
@@ -267,6 +357,14 @@ export async function fetchProviderMessage(token: string, messageId: string, acc
 
 export async function deleteProviderMailbox(encryptedToken: string, accountId: string) {
   try {
+    if (accountId.startsWith(TMIO_PREFIX)) {
+      const address = accountId.slice(TMIO_PREFIX.length);
+      const result = await tempMailIoRequest(`/email/${encodeURIComponent(address)}`, {
+        method: "DELETE",
+        body: JSON.stringify({ token: decrypt(encryptedToken) }),
+      });
+      return result.response.ok || result.response.status === 404;
+    }
     if (accountId.startsWith(GM_PREFIX)) {
       const address = accountId.slice(GM_PREFIX.length);
       const result = await guerrillaRequest({
