@@ -249,7 +249,7 @@ export async function fetchProviderMessages(
 
   if (accountId?.startsWith(TMIO_PREFIX)) {
     const result = await tempMailIoRequest<TempMailIoMessage[]>(
-      `/email/${encodeURIComponent(address)}/messages`,
+      `/email/${address}/messages`,
     );
     if (!result.response.ok) {
       throw new Error(`temp-mail.io message refresh failed (${result.response.status}).`);
@@ -359,7 +359,7 @@ export async function deleteProviderMailbox(encryptedToken: string, accountId: s
   try {
     if (accountId.startsWith(TMIO_PREFIX)) {
       const address = accountId.slice(TMIO_PREFIX.length);
-      const result = await tempMailIoRequest(`/email/${encodeURIComponent(address)}`, {
+      const result = await tempMailIoRequest(`/email/${address}`, {
         method: "DELETE",
         body: JSON.stringify({ token: decrypt(encryptedToken) }),
       });
