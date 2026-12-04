@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
 
 const MAIL_API = "https://api.mail.tm";
+const GUERRILLA_API = "https://api.guerrillamail.com/ajax.php";
+const GM_PREFIX = "gm:";
 const SESSION_SECRET = process.env.SESSION_SECRET;
 
 if (!SESSION_SECRET) {
@@ -59,6 +61,7 @@ async function request<T>(
     ...init,
     headers: {
       accept: "application/json",
+      "user-agent": "ZipMail/1.0",
       ...(init?.body ? { "content-type": "application/json" } : {}),
       ...init?.headers,
     },
@@ -81,7 +84,51 @@ function randomLocalPart() {
   return `quiet-${crypto.randomBytes(8).toString("hex")}`;
 }
 
-export async function createProviderMailbox() {
+type GuerrillaMessage = {
+  mail_id: number | string;
+  mail_from?: string;
+  mail_subject?: string;
+  mail_excerpt?: string;
+  mail_body?: string;
+  mail_timestamp?: number | string;
+  mail_read?: number | string;
+  content_type?: string;
+};
+
+async function guerrillaRequest<T>(params: Record<string, string>): Promise<ProviderResponse<T>> {
+  const url = new URL(GUERRILLA_API);
+  for (const [key, value] of Object.entries(params)) {
+    url.searchParams.set(key, value);
+  }
+  const response = await fetch(url.toString(), {
+    headers: { accept: "application/json", "user-agent": "ZipMail/1.0" },
+  });
+  const text = await response.text();
+  let data: T;
+  try {
+    data = (text ? JSON.parse(text) : {}) as T;
+  } catch {
+    data = {} as T;
+  }
+  return { response, data };
+}
+
+async function createGuerrillaMailbox() {
+  const result = await guerrillaRequest<{ email_addr?: string; sid_token?: string }>({
+    f: "get_email_address",
+  });
+  if (!result.response.ok || !result.data.email_addr || !result.data.sid_token) {
+    throw new Error(`guerrillamail mailbox creation failed (${result.response.status}).`);
+  }
+  return {
+    address: result.data.email_addr,
+    providerAccountId: `${GM_PREFIX}${result.data.email_addr}`,
+    providerToken: encrypt(result.data.sid_token),
+    providerPassword: encrypt(result.data.sid_token),
+  };
+}
+
+export async function createMailTmMailbox() {
   const domains = await request<
     Array<{ domain: string; isActive?: boolean }> | { "hydra:member"?: Array<{ domain: string; isActive?: boolean }> }
   >(
@@ -121,12 +168,49 @@ export async function createProviderMailbox() {
   };
 }
 
+export async function createProviderMailbox() {
+  try {
+    return await createMailTmMailbox();
+  } catch {
+    return await createGuerrillaMailbox();
+  }
+}
+
 export async function fetchProviderMessages(
   encryptedToken: string,
   encryptedPassword: string,
   address: string,
+  accountId?: string,
 ) {
   let token = decrypt(encryptedToken);
+
+  if (accountId?.startsWith(GM_PREFIX)) {
+    const result = await guerrillaRequest<{ list?: GuerrillaMessage[]; sid_token?: string }>({
+      f: "check_email",
+      seq: "0",
+      sid_token: token,
+    });
+    if (!result.response.ok) {
+      throw new Error(`guerrillamail message refresh failed (${result.response.status}).`);
+    }
+    const nextToken = result.data.sid_token ? encrypt(result.data.sid_token) : encryptedToken;
+    const messages: ProviderMessage[] = (result.data.list ?? [])
+      .filter((item) => !(String(item.mail_id) === "1" && item.mail_from === "no-reply@guerrillamail.com"))
+      .map((item) => {
+        const ts = Number(item.mail_timestamp);
+        return {
+          id: `${GM_PREFIX}${address}:${item.mail_id}`,
+          from: { address: item.mail_from ?? "" },
+          subject: item.mail_subject ?? "",
+          intro: item.mail_excerpt ?? "",
+          text: item.mail_body ?? item.mail_excerpt ?? "",
+          createdAt: ts > 0 ? new Date(ts * 1000).toISOString() : new Date().toISOString(),
+          seen: String(item.mail_read) === "1",
+        };
+      });
+    return { messages, encryptedToken: nextToken };
+  }
+
   let result = await request<ProviderMessage[] | { "hydra:member"?: ProviderMessage[] }>("/messages?page=1", {
     headers: { authorization: `Bearer ${token}` },
   });
@@ -153,7 +237,27 @@ export async function fetchProviderMessages(
   return { messages, encryptedToken: encryptedToken };
 }
 
-export async function fetchProviderMessage(token: string, messageId: string) {
+export async function fetchProviderMessage(token: string, messageId: string, accountId?: string) {
+  if (accountId?.startsWith(GM_PREFIX) || messageId.startsWith(GM_PREFIX)) {
+    const rawId = messageId.split(":").pop() ?? messageId;
+    const result = await guerrillaRequest<GuerrillaMessage>({
+      f: "fetch_email",
+      email_id: rawId,
+      sid_token: decrypt(token),
+    });
+    if (!result.response.ok || !result.data.mail_id) return null;
+    const body = result.data.mail_body ?? "";
+    const plain = body.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    return {
+      id: messageId,
+      from: { address: result.data.mail_from ?? "" },
+      subject: result.data.mail_subject ?? "",
+      intro: result.data.mail_excerpt ?? "",
+      text: plain || result.data.mail_excerpt || "",
+      html: body || undefined,
+    } satisfies ProviderMessage;
+  }
+
   const result = await request<ProviderMessage>(`/messages/${encodeURIComponent(messageId)}`, {
     headers: { authorization: `Bearer ${decrypt(token)}` },
   });
@@ -163,6 +267,15 @@ export async function fetchProviderMessage(token: string, messageId: string) {
 
 export async function deleteProviderMailbox(encryptedToken: string, accountId: string) {
   try {
+    if (accountId.startsWith(GM_PREFIX)) {
+      const address = accountId.slice(GM_PREFIX.length);
+      const result = await guerrillaRequest({
+        f: "forget_me",
+        email_addr: address,
+        sid_token: decrypt(encryptedToken),
+      });
+      return result.response.ok;
+    }
     const result = await request(`/accounts/${encodeURIComponent(accountId)}`, {
       method: "DELETE",
       headers: { authorization: `Bearer ${decrypt(encryptedToken)}` },

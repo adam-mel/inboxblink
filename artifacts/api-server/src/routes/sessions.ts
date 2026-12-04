@@ -168,6 +168,7 @@ router.get("/sessions/:sessionId/messages", async (req, res) => {
         session.providerToken,
         session.providerPassword,
         session.address,
+        session.providerAccountId,
       );
       if (remote.encryptedToken !== session.providerToken) {
         await db
@@ -182,7 +183,11 @@ router.get("/sessions/:sessionId/messages", async (req, res) => {
           .where(eq(mailboxMessagesTable.id, summary.id))
           .limit(1);
         if (existing[0]) continue;
-        const detail = await fetchProviderMessage(remote.encryptedToken, summary.id);
+        const detail = await fetchProviderMessage(
+          remote.encryptedToken,
+          summary.id,
+          session.providerAccountId,
+        );
         const htmlBody = sanitizeIncomingHtml(detail?.html);
         const textBody = detail?.text ?? summary.intro ?? "";
         await db.insert(mailboxMessagesTable).values({
