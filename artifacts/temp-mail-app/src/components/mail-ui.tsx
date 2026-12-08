@@ -103,9 +103,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <main>{children}</main>
-      <footer className="quietbox-footer mx-auto flex w-full max-w-[1240px] items-center justify-between px-5 py-8 text-xs text-[hsl(var(--muted-foreground))] sm:px-8 lg:px-10">
+      <footer className="quietbox-footer mx-auto flex w-full max-w-[1240px] flex-col gap-3 px-5 py-8 text-xs text-[hsl(var(--muted-foreground))] sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10">
         <span>{t.footer}</span>
-        <span className="hidden items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] sm:flex"><ShieldCheck size={13} /> {t.secure}</span>
+        <nav aria-label="Footer links" className="flex flex-wrap items-center gap-4 font-mono text-[10px] uppercase tracking-[0.12em]">
+          <Link href="/about" className="transition-colors hover:text-[hsl(var(--foreground))]">{t.about}</Link>
+          <Link href="/contact" className="transition-colors hover:text-[hsl(var(--foreground))]">{t.contact}</Link>
+          <Link href="/privacy" className="transition-colors hover:text-[hsl(var(--foreground))]">{t.privacy}</Link>
+          <Link href="/terms" className="transition-colors hover:text-[hsl(var(--foreground))]">{t.terms}</Link>
+          <span className="hidden items-center gap-1.5 sm:inline-flex"><ShieldCheck size={13} /> {t.secure}</span>
+        </nav>
       </footer>
     </div>
   );

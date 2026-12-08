@@ -13,6 +13,9 @@ if (rawPort && (Number.isNaN(port) || port <= 0)) {
 
 const basePath = process.env.BASE_PATH ?? '/';
 
+// Dev-only: forward /api/* to the Express API server (ignored in builds).
+const apiProxyTarget = process.env.API_PROXY_TARGET ?? 'http://localhost:5000';
+
 export default defineConfig({
   base: basePath,
   plugins: [
@@ -43,6 +46,12 @@ export default defineConfig({
     allowedHosts: true,
     fs: {
       strict: true,
+    },
+    proxy: {
+      '/api': {
+        target: apiProxyTarget,
+        changeOrigin: true,
+      },
     },
   },
   preview: {

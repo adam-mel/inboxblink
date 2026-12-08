@@ -6,6 +6,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
 import Home from '@/pages/home';
 import InboxPage from '@/pages/inbox';
+import { AboutPage, ContactPage, PrivacyPage, TermsPage } from '@/pages/info-pages';
 import { I18nProvider } from '@/lib/i18n';
 import {
   Route,
@@ -24,6 +25,10 @@ function Router() {
       <Switch>
         <Route path="/" component={Home} />
         <Route path="/inbox/:sessionId" component={InboxPage} />
+        <Route path="/about" component={AboutPage} />
+        <Route path="/contact" component={ContactPage} />
+        <Route path="/privacy" component={PrivacyPage} />
+        <Route path="/terms" component={TermsPage} />
         <Route component={NotFound} />
       </Switch>
     </RoutedErrorBoundary>

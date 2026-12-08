@@ -1,0 +1,15 @@
+name = "inboxblink-email-ingest"
+main = "src/index.ts"
+compatibility_date = "2025-05-01"
+
+[vars]
+# Application-level 512 KiB guard (Cloudflare edge inbound limit is 25 MiB).
+# Keeps MIME parsing comfortably under Workers Free's 10 ms CPU limit; large attachments are not supported.
+MAX_EMAIL_BYTES = "524288"
+# Optional comma-separated list of allowed recipient domains (defaults to inboxblink.email).
+ALLOWED_DOMAINS = "inboxblink.email"
+# Set to "true" only for isolated staging / dry-run verification without Neon.
+DRY_RUN = "false"
+
+# Add DATABASE_URL as a secret before deploying:
+# npx wrangler secret put DATABASE_URL

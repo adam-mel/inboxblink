@@ -23,6 +23,12 @@ const MIN_DURATION = 60 * 60;
 const ARCHIVE_SECONDS = 7 * 24 * 60 * 60;
 const rateLimits = new Map<string, { count: number; resetAt: number }>();
 
+function getClientIp(req: { headers: Record<string, string | string[] | undefined>; ip?: string }) {
+  const netlifyIp = req.headers["x-nf-client-connection-ip"];
+  if (typeof netlifyIp === "string" && netlifyIp.trim()) return netlifyIp.trim();
+  return req.ip ?? "unknown";
+}
+
 function rateLimit(key: string, limit: number) {
   const now = Date.now();
   const current = rateLimits.get(key);
@@ -89,8 +95,17 @@ async function getLiveSession(sessionId: string) {
   return archiveIfExpired(rows[0]);
 }
 
+async function isAddressAvailable(address: string): Promise<boolean> {
+  const rows = await db
+    .select({ sessionId: mailboxSessionsTable.sessionId })
+    .from(mailboxSessionsTable)
+    .where(eq(mailboxSessionsTable.address, address))
+    .limit(1);
+  return !rows[0];
+}
+
 async function createSession(durationSeconds: number) {
-  const provider = await createProviderMailbox();
+  const provider = await createProviderMailbox(isAddressAvailable);
   const createdAt = new Date();
   const expiresAt = new Date(createdAt.getTime() + durationSeconds * 1000);
   const archiveUntil = new Date(expiresAt.getTime() + ARCHIVE_SECONDS * 1000);
@@ -111,7 +126,7 @@ async function createSession(durationSeconds: number) {
 }
 
 router.post("/sessions", async (req, res) => {
-  if (!rateLimit(`create:${req.ip ?? "unknown"}`, 10)) {
+  if (!rateLimit(`create:${getClientIp(req)}`, 10)) {
     res.status(429).json({ error: "Too many inboxes created. Try again shortly." });
     return;
   }
@@ -125,7 +140,10 @@ router.post("/sessions", async (req, res) => {
     const session = await createSession(duration);
     res.status(201).json(mapSession(session));
   } catch (error) {
-    req.log.error({ err: error }, "Unable to create mailbox");
+    req.log.error(
+      { errName: error instanceof Error ? error.name : "UnknownError" },
+      "Unable to create mailbox",
+    );
     res.status(502).json({ error: "The mailbox provider is temporarily unavailable." });
   }
 });
@@ -144,14 +162,17 @@ router.get("/sessions/:sessionId", async (req, res) => {
     }
     res.json(mapSession(session, await messageCount(session.sessionId)));
   } catch (error) {
-    req.log.error({ err: error }, "Unable to load mailbox");
+    req.log.error(
+      { errName: error instanceof Error ? error.name : "UnknownError" },
+      "Unable to load mailbox",
+    );
     res.status(500).json({ error: "Unable to load this inbox." });
   }
 });
 
 router.get("/sessions/:sessionId/messages", async (req, res) => {
   const parsed = ListMessagesParams.safeParse(req.params);
-  if (!parsed.success || !rateLimit(`refresh:${req.ip ?? "unknown"}`, 60)) {
+  if (!parsed.success || !rateLimit(`refresh:${getClientIp(req)}`, 60)) {
     res.status(parsed.success ? 429 : 404).json({
       error: parsed.success ? "Too many refreshes. Try again shortly." : "Inbox not found.",
     });
@@ -222,7 +243,10 @@ router.get("/sessions/:sessionId/messages", async (req, res) => {
       .orderBy(asc(mailboxMessagesTable.receivedAt));
     res.json(messages.map((message) => ({ ...message, receivedAt: message.receivedAt.toISOString() })));
   } catch (error) {
-    req.log.error({ err: error }, "Unable to refresh mailbox");
+    req.log.error(
+      { errName: error instanceof Error ? error.name : "UnknownError" },
+      "Unable to refresh mailbox",
+    );
     res.status(502).json({ error: "The provider could not be reached. Your cached messages are safe." });
   }
 });
@@ -258,7 +282,10 @@ router.get("/sessions/:sessionId/messages/:messageId", async (req, res) => {
       isRead: true,
     });
   } catch (error) {
-    req.log.error({ err: error }, "Unable to load message");
+    req.log.error(
+      { errName: error instanceof Error ? error.name : "UnknownError" },
+      "Unable to load message",
+    );
     res.status(500).json({ error: "Unable to load this message." });
   }
 });
@@ -285,7 +312,10 @@ router.post("/sessions/:sessionId/rotate", async (req, res) => {
     const next = await createSession(duration);
     res.status(201).json(mapSession(next));
   } catch (error) {
-    req.log.error({ err: error }, "Unable to rotate mailbox");
+    req.log.error(
+      { errName: error instanceof Error ? error.name : "UnknownError" },
+      "Unable to rotate mailbox",
+    );
     res.status(502).json({ error: "Unable to create a new inbox right now." });
   }
 });

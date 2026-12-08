@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, FileText, Inbox, MailOpen, ShieldCheck } from 'lucide-react';
 import { Link, useLocation, useParams } from 'wouter';
 import { getGetMessageQueryKey, getGetSessionQueryKey, getListMessagesQueryKey, useGetMessage, useGetSession, useListMessages, useRotateSession } from '@workspace/api-client-react';
+import { AdSlot } from '@/components/ad-slot';
 import { ActionButton, AddressCard, AppShell, EmptyState, InboxError, InboxHeaderActions, MessageDetailSkeleton, MessageListSkeleton, MessageRow, RotateDialog, SessionMeta, StatusPill } from '@/components/mail-ui';
 import { useI18n } from '@/lib/i18n';
+import { usePageMeta } from '@/lib/seo';
 
 const SESSION_STORAGE_KEY = 'quietbox-session-id';
 
@@ -13,6 +15,11 @@ function formatDate(value: string, locale: string) {
 
 export default function InboxPage() {
   const { t, language } = useI18n();
+  usePageMeta({
+    title: 'Private Inbox — InboxBlink',
+    description: 'Temporary private inbox on InboxBlink.',
+    noindex: true,
+  });
   const params = useParams<{ sessionId: string }>();
   const sessionId = params.sessionId ?? '';
   const [, setLocation] = useLocation();
@@ -78,6 +85,8 @@ export default function InboxPage() {
 
         <AddressCard session={session} onCopy={() => copy(session.address, 'address')} onShare={share} copied={copied} />
         <div className="quietbox-session-meta mt-4 rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card)/.55)] p-4 sm:p-5"><SessionMeta session={session} /></div>
+
+        <AdSlot placement="inbox-banner" />
 
         <div className="quietbox-mail-workspace mt-6 grid overflow-hidden rounded-2xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-sm lg:grid-cols-[minmax(260px,360px)_1fr]">
           <section className="quietbox-mail-list border-b border-[hsl(var(--border))] lg:border-b-0 lg:border-r" aria-label={t.inbox}>

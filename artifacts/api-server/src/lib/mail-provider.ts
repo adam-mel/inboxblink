@@ -1,11 +1,18 @@
 import crypto from "node:crypto";
+import sanitizeHtml from "sanitize-html";
 
 const MAIL_API = "https://api.mail.tm";
 const TEMPM_IO_API = "https://api.internal.temp-mail.io/api/v3";
 const GUERRILLA_API = "https://api.guerrillamail.com/ajax.php";
+const CF_PREFIX = "cf:";
 const TMIO_PREFIX = "tmio:";
 const GM_PREFIX = "gm:";
+const DEFAULT_NATIVE_EMAIL_DOMAIN = "inboxblink.email";
 const SESSION_SECRET = process.env.SESSION_SECRET;
+
+export function isNativeEmailEnabled(): boolean {
+  return process.env.ENABLE_NATIVE_EMAIL_ADDRESSES === "true";
+}
 
 if (!SESSION_SECRET) {
   throw new Error("SESSION_SECRET must be set for mailbox credential encryption.");
@@ -227,7 +234,32 @@ export async function createMailTmMailbox() {
   };
 }
 
-export async function createProviderMailbox() {
+async function createNativeMailbox(
+  isAddressAvailable?: (address: string) => Promise<boolean>,
+) {
+  const domain = (process.env.NATIVE_EMAIL_DOMAIN || DEFAULT_NATIVE_EMAIL_DOMAIN)
+    .trim()
+    .toLowerCase();
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const address = `blink-${crypto.randomBytes(6).toString("hex")}@${domain}`;
+    if (!isAddressAvailable || (await isAddressAvailable(address))) {
+      return {
+        address,
+        providerAccountId: `${CF_PREFIX}${address}`,
+        providerToken: encrypt("native-cf-worker"),
+        providerPassword: encrypt("native-cf-worker"),
+      };
+    }
+  }
+  throw new Error("Unable to allocate a unique native mailbox address.");
+}
+
+export async function createProviderMailbox(
+  isAddressAvailable?: (address: string) => Promise<boolean>,
+) {
+  if (isNativeEmailEnabled()) {
+    return createNativeMailbox(isAddressAvailable);
+  }
   try {
     return await createMailTmMailbox();
   } catch {
@@ -245,6 +277,11 @@ export async function fetchProviderMessages(
   address: string,
   accountId?: string,
 ) {
+  if (accountId?.startsWith(CF_PREFIX)) {
+    // Native @inboxblink.email messages are written directly to Neon by the Cloudflare Email Worker.
+    return { messages: [], encryptedToken };
+  }
+
   let token = decrypt(encryptedToken);
 
   if (accountId?.startsWith(TMIO_PREFIX)) {
@@ -325,6 +362,9 @@ export async function fetchProviderMessages(
 }
 
 export async function fetchProviderMessage(token: string, messageId: string, accountId?: string) {
+  if (accountId?.startsWith(CF_PREFIX) || messageId.startsWith(CF_PREFIX)) {
+    return null;
+  }
   if (accountId?.startsWith(TMIO_PREFIX) || messageId.startsWith(TMIO_PREFIX)) {
     return null;
   }
@@ -357,6 +397,9 @@ export async function fetchProviderMessage(token: string, messageId: string, acc
 
 export async function deleteProviderMailbox(encryptedToken: string, accountId: string) {
   try {
+    if (accountId.startsWith(CF_PREFIX)) {
+      return true;
+    }
     if (accountId.startsWith(TMIO_PREFIX)) {
       const address = accountId.slice(TMIO_PREFIX.length);
       const result = await tempMailIoRequest(`/email/${address}`, {
@@ -386,11 +429,40 @@ export async function deleteProviderMailbox(encryptedToken: string, accountId: s
 
 export function sanitizeIncomingHtml(value: string | string[] | null | undefined) {
   const html = Array.isArray(value) ? value.join("") : value ?? "";
-  return html
-    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "")
-    .replace(/<style[\s\S]*?>[\s\S]*?<\/style>/gi, "")
-    .replace(/<(iframe|object|embed|form|base|meta|link)[^>]*>[\s\S]*?<\/\1>/gi, "")
-    .replace(/<(iframe|object|embed|form|base|meta|link)[^>]*\/?>/gi, "")
-    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-    .replace(/\s(href|src)\s*=\s*(['"])\s*javascript:[\s\S]*?\2/gi, ' $1="#"');
+  if (!html) return "";
+  return sanitizeHtml(html, {
+    allowedTags: [
+      ...sanitizeHtml.defaults.allowedTags,
+      "img",
+      "h1",
+      "h2",
+      "span",
+      "div",
+      "table",
+      "thead",
+      "tbody",
+      "tfoot",
+      "tr",
+      "th",
+      "td",
+      "hr",
+      "br",
+    ],
+    allowedAttributes: {
+      a: ["href", "title", "target", "rel"],
+      img: ["src", "alt", "title", "width", "height"],
+      "*": ["class", "align", "valign", "colspan", "rowspan"],
+    },
+    allowedSchemes: ["http", "https", "mailto"],
+    allowedSchemesByTag: {
+      img: ["http", "https"],
+    },
+    disallowedTagsMode: "discard",
+    transformTags: {
+      a: sanitizeHtml.simpleTransform("a", {
+        rel: "noopener noreferrer nofollow",
+        target: "_blank",
+      }),
+    },
+  });
 }

@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { ArrowRight, CheckCircle2, Clock3, LoaderCircle, LockKeyhole, Mail, MailPlus, ShieldCheck } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { useCreateSession } from '@workspace/api-client-react';
+import { AdSlot } from '@/components/ad-slot';
 import { AppShell } from '@/components/mail-ui';
 import { useI18n } from '@/lib/i18n';
+import { usePageMeta } from '@/lib/seo';
 
 function LandingDurationPicker({ value, onChange }: { value: number; onChange: (value: number) => void }) {
   const { t } = useI18n();
@@ -49,6 +51,12 @@ function PrivacyLine({ icon, children }: { icon: React.ReactNode; children: Reac
 
 export default function Home() {
   const { t } = useI18n();
+  usePageMeta({
+    title: 'InboxBlink — Temporary private inbox',
+    description:
+      'Create a private temporary inbox on InboxBlink without signing up. Choose how long it lives, share it, and keep a 7-day read-only archive after it expires.',
+    canonicalPath: '/',
+  });
   const [, setLocation] = useLocation();
   const [duration, setDuration] = useState(86400);
   const createSession = useCreateSession();
@@ -110,13 +118,17 @@ export default function Home() {
         </div>
       </section>
 
+      <div className="mx-auto w-full max-w-[1240px] px-5 sm:px-8 lg:px-10">
+        <AdSlot placement="home-banner" />
+      </div>
+
        <section className="quietbox-promise" aria-label={t.privacyNote}>
-         <div className="quietbox-promise-label">ZipMail / {t.secure}</div>
+         <div className="quietbox-promise-label">InboxBlink / {t.secure}</div>
         <p>{t.privacyNote}</p>
         <p className="quietbox-promise-secondary">{t.footer}</p>
       </section>
 
-       <section className="quietbox-steps" aria-label="How ZipMail works">
+       <section className="quietbox-steps" aria-label="How InboxBlink works">
         <div><span>01 /</span><strong>{t.createButton}</strong></div>
         <div><span>02 /</span><strong>{t.chooseExpiry}</strong></div>
         <div><span>03 /</span><strong>{t.archive}</strong></div>
