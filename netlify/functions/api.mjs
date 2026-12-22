@@ -3,9 +3,9 @@ import app, { normalizeApiPath } from "../../artifacts/api-server/dist/serverles
 
 const serverlessApp = serverless(app);
 
-export const handler = (event, context, callback) => {
+export const handler = async (event, context) => {
   if (typeof event.path === "string") {
     event.path = normalizeApiPath(event.path);
   }
-  return serverlessApp(event, context, callback);
+  return serverlessApp(event, context);
 };
