@@ -135,6 +135,51 @@ export default function Home() {
         <div className="quietbox-step-mark"><CheckCircle2 size={16} /> {t.secure}</div>
       </section>
 
+      <section className="mx-auto w-full max-w-[1240px] px-5 pb-12 sm:px-8 lg:px-10" aria-labelledby="faq-heading">
+        <div className="border-t border-[hsl(var(--border))] pt-10">
+          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[hsl(var(--primary))]">FAQ</p>
+          <h2 id="faq-heading" className="mt-2 font-serif text-3xl font-normal tracking-[-0.03em] text-[hsl(var(--foreground))]">
+            Frequently asked questions
+          </h2>
+          <div className="mt-6 grid gap-3 md:grid-cols-2">
+            {[
+              {
+                q: 'What is InboxBlink?',
+                a: 'InboxBlink is a free, no-signup temporary email service. You get a working disposable inbox in one click, choose how long it stays active (1 hour to 7 days), and read incoming messages privately.',
+              },
+              {
+                q: 'How long does my temporary inbox last?',
+                a: 'You choose the active lifetime when creating an inbox: 1 hour, 6 hours, 24 hours, 3 days, or 7 days. After it expires, it becomes a read-only archive for 7 additional days before being permanently deleted.',
+              },
+              {
+                q: 'Can I share my temporary inbox link?',
+                a: 'Yes. Each inbox has a unique private URL you can copy and share. Private inbox pages are marked noindex, nofollow so they do not appear in Google search results.',
+              },
+              {
+                q: 'Is InboxBlink safe to use?',
+                a: 'Yes. No account or personal information is required, and rich HTML emails are sanitized server-side and displayed inside a locked browser sandbox. Avoid using temporary email for banking or critical account recovery.',
+              },
+              {
+                q: 'Can I send emails from InboxBlink?',
+                a: 'No. InboxBlink is a receive-only temporary inbox designed for signups, verification codes, and short-lived messages.',
+              },
+            ].map((item) => (
+              <details
+                key={item.q}
+                className="group rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4"
+              >
+                <summary className="cursor-pointer list-none text-sm font-semibold text-[hsl(var(--foreground))]">
+                  {item.q}
+                </summary>
+                <p className="mt-2 text-sm leading-6 text-[hsl(var(--muted-foreground))]">
+                  {item.a}
+                </p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
       <div className="mx-auto w-full max-w-[1240px] px-5 sm:px-8 lg:px-10">
         <AdSlot placement="home-native" />
       </div>
