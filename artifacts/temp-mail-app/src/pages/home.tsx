@@ -134,6 +134,10 @@ export default function Home() {
         <div><span>03 /</span><strong>{t.archive}</strong></div>
         <div className="quietbox-step-mark"><CheckCircle2 size={16} /> {t.secure}</div>
       </section>
+
+      <div className="mx-auto w-full max-w-[1240px] px-5 sm:px-8 lg:px-10">
+        <AdSlot placement="home-native" />
+      </div>
     </AppShell>
   );
 }
