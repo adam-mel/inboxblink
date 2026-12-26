@@ -141,7 +141,7 @@ export default function Home() {
           <h2 id="faq-heading" className="mt-2 font-serif text-3xl font-normal tracking-[-0.03em] text-[hsl(var(--foreground))]">
             Frequently asked questions
           </h2>
-          <div className="mt-6 grid gap-3 md:grid-cols-2">
+          <div className="mt-6 grid items-start gap-3 md:grid-cols-2">
             {[
               {
                 q: 'What is InboxBlink?',
@@ -166,7 +166,7 @@ export default function Home() {
             ].map((item) => (
               <details
                 key={item.q}
-                className="group rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4"
+                className="group rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--card))] p-4 last:md:col-span-2"
               >
                 <summary className="cursor-pointer list-none text-sm font-semibold text-[hsl(var(--foreground))]">
                   {item.q}
