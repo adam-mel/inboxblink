@@ -1,0 +1,16 @@
+{
+  "name": "InboxBlink — Temporary Email",
+  "short_name": "InboxBlink",
+  "start_url": "/en/",
+  "display": "standalone",
+  "background_color": "#fbf9f5",
+  "theme_color": "#18202c",
+  "description": "Free temporary receive-only email inbox with no signup and 1h to 7d expiry. Access stops at expiry and records are permanently deleted on access or within 1 hour.",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

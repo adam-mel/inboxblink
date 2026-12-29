@@ -20,7 +20,6 @@ import {
 const router: IRouter = Router();
 const MAX_DURATION = 7 * 24 * 60 * 60;
 const MIN_DURATION = 60 * 60;
-const ARCHIVE_SECONDS = 7 * 24 * 60 * 60;
 const rateLimits = new Map<string, { count: number; resetAt: number }>();
 
 function getClientIp(req: { headers: Record<string, string | string[] | undefined>; ip?: string }) {
@@ -69,16 +68,9 @@ async function messageCount(sessionId: string) {
   return rows.length;
 }
 
-async function archiveIfExpired(session: typeof mailboxSessionsTable.$inferSelect) {
-  if (session.status === "active" && session.expiresAt <= new Date()) {
-    await db
-      .update(mailboxSessionsTable)
-      .set({ status: "archived" })
-      .where(eq(mailboxSessionsTable.sessionId, session.sessionId));
-    await deleteProviderMailbox(session.providerToken, session.providerAccountId);
-    return { ...session, status: "archived" };
-  }
-  return session;
+async function expireAndDeleteSession(session: typeof mailboxSessionsTable.$inferSelect) {
+  await deleteProviderMailbox(session.providerToken, session.providerAccountId);
+  await db.delete(mailboxSessionsTable).where(eq(mailboxSessionsTable.sessionId, session.sessionId));
 }
 
 async function getLiveSession(sessionId: string) {
@@ -88,11 +80,11 @@ async function getLiveSession(sessionId: string) {
     .where(eq(mailboxSessionsTable.sessionId, sessionId))
     .limit(1);
   if (!rows[0]) return null;
-  if (rows[0].archiveUntil <= new Date()) {
-    await db.delete(mailboxSessionsTable).where(eq(mailboxSessionsTable.sessionId, sessionId));
+  if (rows[0].expiresAt <= new Date() || rows[0].status !== "active") {
+    await expireAndDeleteSession(rows[0]);
     return null;
   }
-  return archiveIfExpired(rows[0]);
+  return rows[0];
 }
 
 async function isAddressAvailable(address: string): Promise<boolean> {
@@ -108,7 +100,9 @@ async function createSession(durationSeconds: number) {
   const provider = await createProviderMailbox(isAddressAvailable);
   const createdAt = new Date();
   const expiresAt = new Date(createdAt.getTime() + durationSeconds * 1000);
-  const archiveUntil = new Date(expiresAt.getTime() + ARCHIVE_SECONDS * 1000);
+  // Keep archiveUntil equal to expiresAt so no destructive DB migration is required
+  // and no read-only archive window exists.
+  const archiveUntil = expiresAt;
   const session = {
     sessionId: crypto.randomUUID(),
     address: provider.address,
@@ -258,6 +252,11 @@ router.get("/sessions/:sessionId/messages/:messageId", async (req, res) => {
     return;
   }
   try {
+    const session = await getLiveSession(parsed.data.sessionId);
+    if (!session) {
+      res.status(404).json({ error: "This inbox has expired and was removed." });
+      return;
+    }
     const rows = await db
       .select()
       .from(mailboxMessagesTable)
@@ -290,6 +289,40 @@ router.get("/sessions/:sessionId/messages/:messageId", async (req, res) => {
   }
 });
 
+router.delete("/sessions/:sessionId", async (req, res) => {
+  if (!rateLimit(`delete:${getClientIp(req)}`, 20)) {
+    res.status(429).json({ error: "Too many delete requests. Try again shortly." });
+    return;
+  }
+  const parsed = GetSessionParams.safeParse(req.params);
+  if (!parsed.success) {
+    res.status(404).json({ error: "Inbox not found." });
+    return;
+  }
+  try {
+    const rows = await db
+      .select()
+      .from(mailboxSessionsTable)
+      .where(eq(mailboxSessionsTable.sessionId, parsed.data.sessionId))
+      .limit(1);
+    if (!rows[0]) {
+      res.status(404).json({ error: "Inbox not found." });
+      return;
+    }
+    await deleteProviderMailbox(rows[0].providerToken, rows[0].providerAccountId);
+    await db
+      .delete(mailboxSessionsTable)
+      .where(eq(mailboxSessionsTable.sessionId, rows[0].sessionId));
+    res.json({ status: "deleted" });
+  } catch (error) {
+    req.log.error(
+      { errName: error instanceof Error ? error.name : "UnknownError" },
+      "Unable to delete mailbox",
+    );
+    res.status(500).json({ error: "Unable to delete this inbox." });
+  }
+});
+
 router.post("/sessions/:sessionId/rotate", async (req, res) => {
   const parsedParams = RotateSessionParams.safeParse(req.params);
   const parsedBody = RotateSessionBody.safeParse(req.body);
@@ -304,11 +337,7 @@ router.post("/sessions/:sessionId/rotate", async (req, res) => {
       res.status(404).json({ error: "Inbox not found." });
       return;
     }
-    await db
-      .update(mailboxSessionsTable)
-      .set({ status: "archived" })
-      .where(eq(mailboxSessionsTable.sessionId, current.sessionId));
-    await deleteProviderMailbox(current.providerToken, current.providerAccountId);
+    await expireAndDeleteSession(current);
     const next = await createSession(duration);
     res.status(201).json(mapSession(next));
   } catch (error) {
@@ -325,17 +354,16 @@ export async function runMailboxCleanup() {
   const expired = await db
     .select()
     .from(mailboxSessionsTable)
-    .where(and(eq(mailboxSessionsTable.status, "active"), lt(mailboxSessionsTable.expiresAt, now)));
+    .where(lt(mailboxSessionsTable.expiresAt, now));
   for (const session of expired) {
-    await db
-      .update(mailboxSessionsTable)
-      .set({ status: "archived" })
-      .where(eq(mailboxSessionsTable.sessionId, session.sessionId));
     await deleteProviderMailbox(session.providerToken, session.providerAccountId);
+    await db
+      .delete(mailboxSessionsTable)
+      .where(eq(mailboxSessionsTable.sessionId, session.sessionId));
   }
   await db
     .delete(mailboxSessionsTable)
-    .where(lt(mailboxSessionsTable.archiveUntil, now));
+    .where(lt(mailboxSessionsTable.expiresAt, now));
 }
 
 export default router;

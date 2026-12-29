@@ -1,11 +1,11 @@
 import { useEffect } from 'react';
-
-const SITE_ORIGIN = 'https://inboxblink.email';
+import { getAlternateLinks, localizedUrl, type PageSlug, type PublishedLocale } from './routes';
 
 type PageMetaOptions = {
   title: string;
   description: string;
-  canonicalPath?: string;
+  locale: PublishedLocale;
+  slug?: PageSlug;
   noindex?: boolean;
 };
 
@@ -33,15 +33,30 @@ function setCanonical(url: string | null) {
   }
 }
 
-export function usePageMeta({ title, description, canonicalPath, noindex = false }: PageMetaOptions) {
+function setHreflangs(slug: PageSlug | null) {
+  document.head.querySelectorAll('link[rel="alternate"][hreflang]').forEach((el) => el.remove());
+  if (slug === null) return;
+  for (const alt of getAlternateLinks(slug)) {
+    const link = document.createElement('link');
+    link.setAttribute('rel', 'alternate');
+    link.setAttribute('hreflang', alt.hreflang);
+    link.setAttribute('href', alt.href);
+    document.head.appendChild(link);
+  }
+}
+
+export function usePageMeta({ title, description, locale, slug, noindex = false }: PageMetaOptions) {
   useEffect(() => {
+    document.documentElement.lang = locale;
     document.title = title;
     upsertMeta('name', 'description', description);
     upsertMeta('name', 'robots', noindex ? 'noindex, nofollow' : 'index, follow');
 
-    const canonicalUrl = !noindex && canonicalPath ? `${SITE_ORIGIN}${canonicalPath}` : null;
+    const canonicalUrl = !noindex && slug !== undefined ? localizedUrl(locale, slug) : null;
     setCanonical(canonicalUrl);
+    setHreflangs(!noindex && slug !== undefined ? slug : null);
 
+    upsertMeta('property', 'og:locale', locale === 'fr' ? 'fr_FR' : 'en_US');
     upsertMeta('property', 'og:title', title);
     upsertMeta('property', 'og:description', description);
     if (canonicalUrl) {
@@ -49,5 +64,5 @@ export function usePageMeta({ title, description, canonicalPath, noindex = false
     }
     upsertMeta('name', 'twitter:title', title);
     upsertMeta('name', 'twitter:description', description);
-  }, [title, description, canonicalPath, noindex]);
+  }, [title, description, locale, slug, noindex]);
 }
