@@ -1,4 +1,11 @@
 User-agent: *
 Allow: /
+Disallow: /api/
+Disallow: /admin/
+
+# /inbox/ is intentionally NOT disallowed in robots.txt so that if a private
+# inbox URL ever leaks publicly, crawlers can fetch it and obey the
+# X-Robots-Tag: noindex, nofollow header and <meta name="robots" content="noindex, nofollow">.
+# Private inbox URLs are never listed in sitemap.xml.
 
 Sitemap: https://inboxblink.email/sitemap.xml

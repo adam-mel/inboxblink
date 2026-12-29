@@ -10,8 +10,9 @@
   external_node_modules = ["serverless-http"]
 
 [functions."cleanup"]
-  schedule = "0 */6 * * *"
+  schedule = "0 * * * *"
 
+# API routes
 [[redirects]]
   from = "/api"
   to = "/.netlify/functions/api"
@@ -24,7 +25,57 @@
   status = 200
   force = true
 
+# Redirect old unlocalized public URLs to canonical EN equivalents (301)
 [[redirects]]
-  from = "/*"
+  from = "/"
+  to = "/en/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/about"
+  to = "/en/about/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/privacy"
+  to = "/en/privacy/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/terms"
+  to = "/en/terms/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/contact"
+  to = "/en/contact/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/faq"
+  to = "/en/faq/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/how-it-works"
+  to = "/en/how-it-works/"
+  status = 301
+  force = true
+
+# Private inbox SPA fallback (keep existing shareable links working)
+[[redirects]]
+  from = "/inbox/*"
   to = "/index.html"
   status = 200
+
+# Unknown routes return real 404 with custom 404 page
+[[redirects]]
+  from = "/*"
+  to = "/404.html"
+  status = 404

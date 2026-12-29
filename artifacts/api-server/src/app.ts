@@ -13,10 +13,14 @@ app.use(
     logger,
     serializers: {
       req(req) {
+        const cleanPath = (req.url?.split("?")[0] ?? "").replace(
+          /(\/sessions\/)[^/]+/g,
+          "$1[redacted]",
+        );
         return {
           id: req.id,
           method: req.method,
-          url: req.url?.split("?")[0],
+          url: cleanPath,
         };
       },
       res(res) {
@@ -27,6 +31,14 @@ app.use(
     },
   }),
 );
+
+app.use("/api", (_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader("X-Robots-Tag", "noindex, nofollow");
+  res.setHeader("Cache-Control", "no-store");
+  next();
+});
 
 const allowedOrigins = new Set([
   "https://inboxblink.email",
