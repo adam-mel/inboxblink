@@ -7,7 +7,7 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { ConsentProvider } from '@/lib/consent';
-import { I18nProvider } from '@/lib/i18n';
+import { I18nProvider, useI18n } from '@/lib/i18n';
 import { ALL_PAGE_SLUGS, detectLocaleFromPath, localizedPath, PUBLISHED_LOCALES, type PageSlug } from '@/lib/routes';
 import Home from '@/pages/home';
 import InboxPage from '@/pages/inbox';
@@ -24,6 +24,11 @@ function RedirectTo({ to }: { to: string }) {
   return null;
 }
 
+function LocalizedToaster() {
+  const { bundle } = useI18n();
+  return <Toaster label={bundle.a11y.notifications} closeLabel={bundle.inbox.close} />;
+}
+
 function RoutedShell({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const locale = detectLocaleFromPath(location);
@@ -36,6 +41,7 @@ function RoutedShell({ children }: { children: ReactNode }) {
         <CookieConsentBanner />
         <GlobalAdScripts isInboxPage={isInbox} />
       </ErrorBoundary>
+      <LocalizedToaster />
     </I18nProvider>
   );
 }
@@ -95,7 +101,6 @@ export function AppContent({ ssrPath }: { ssrPath?: string }) {
           >
             <Router />
           </WouterRouter>
-          <Toaster />
         </ConsentProvider>
       </TooltipProvider>
     </QueryClientProvider>

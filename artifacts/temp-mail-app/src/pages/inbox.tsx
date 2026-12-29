@@ -318,7 +318,7 @@ export default function InboxPage() {
                       className="max-w-2xl text-xl font-bold leading-snug tracking-[-0.035em] sm:text-2xl"
                       data-testid="text-message-subject"
                     >
-                      {selectedMessage.subject || '(no subject)'}
+                      {selectedMessage.subject || t.noSubject}
                     </h2>
                     <p className="mt-3 text-sm text-[hsl(var(--muted-foreground))]">
                       <span className="font-medium text-[hsl(var(--foreground))]">

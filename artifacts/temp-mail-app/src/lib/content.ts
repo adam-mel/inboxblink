@@ -34,6 +34,14 @@ export type LocaleBundle = {
     backHome: string;
     createInbox: string;
   };
+  a11y: {
+    primaryNav: string;
+    language: string;
+    languageSwitcher: string;
+    footerLinks: string;
+    loadingMessages: string;
+    notifications: string;
+  };
   home: {
     metaTitle: string;
     metaDescription: string;
@@ -107,6 +115,7 @@ export type LocaleBundle = {
     emptyTitle: string;
     emptyBody: string;
     selectMessage: string;
+    noSubject: string;
     received: string;
     htmlVersion: string;
     loadError: string;
@@ -155,6 +164,14 @@ export const LOCALE_CONTENT: Record<PublishedLocale, LocaleBundle> = {
       guides: 'Guides',
       backHome: 'Back to InboxBlink',
       createInbox: 'Create temporary inbox',
+    },
+    a11y: {
+      primaryNav: 'Primary navigation',
+      language: 'Language',
+      languageSwitcher: 'Language switcher',
+      footerLinks: 'Footer links',
+      loadingMessages: 'Loading messages',
+      notifications: 'Notifications',
     },
     home: {
       metaTitle: 'Temporary Email Address — Private Inbox for 1 Hour to 7 Days, No Signup | InboxBlink',
@@ -243,6 +260,7 @@ export const LOCALE_CONTENT: Record<PublishedLocale, LocaleBundle> = {
       emptyTitle: 'No messages yet',
       emptyBody: 'Use the address above, then click Check for mail when you expect a message.',
       selectMessage: 'Choose a message to read',
+      noSubject: '(no subject)',
       received: 'Received',
       htmlVersion: 'Rich HTML view (sandboxed)',
       loadError: 'This inbox could not be opened.',
@@ -638,6 +656,14 @@ export const LOCALE_CONTENT: Record<PublishedLocale, LocaleBundle> = {
       backHome: 'Retour à InboxBlink',
       createInbox: 'Créer une boîte temporaire',
     },
+    a11y: {
+      primaryNav: 'Navigation principale',
+      language: 'Langue',
+      languageSwitcher: 'Sélecteur de langue',
+      footerLinks: 'Liens de pied de page',
+      loadingMessages: 'Chargement des messages',
+      notifications: 'Notifications',
+    },
     home: {
       metaTitle: 'Adresse e-mail temporaire gratuite — boîte jetable de 1 h à 7 jours, sans inscription | InboxBlink',
       metaDescription:
@@ -725,6 +751,7 @@ export const LOCALE_CONTENT: Record<PublishedLocale, LocaleBundle> = {
       emptyTitle: 'Aucun message pour le moment',
       emptyBody: 'Utilisez l’adresse ci-dessus, puis cliquez sur Vérifier les e-mails lorsque vous attendez un message.',
       selectMessage: 'Choisissez un message à lire',
+      noSubject: '(sans objet)',
       received: 'Reçu',
       htmlVersion: 'Vue HTML enrichie (isolée)',
       loadError: 'Cette boîte ne peut pas être ouverte.',

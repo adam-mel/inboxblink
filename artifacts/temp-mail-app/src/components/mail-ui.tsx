@@ -44,7 +44,7 @@ export function BrandMark() {
 }
 
 export function LanguageSelect() {
-  const { language, names } = useI18n();
+  const { bundle, language, names } = useI18n();
   const [location] = useLocation();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -75,7 +75,7 @@ export function LanguageSelect() {
         onClick={() => setOpen((current) => !current)}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label="Language"
+        aria-label={bundle.a11y.language}
         data-testid="select-language"
       >
         <Languages size={15} aria-hidden="true" />
@@ -83,7 +83,7 @@ export function LanguageSelect() {
         <ChevronDown size={13} className={`transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
       {open && (
-        <nav className="quietbox-language-menu" aria-label="Language switcher">
+        <nav className="quietbox-language-menu" aria-label={bundle.a11y.languageSwitcher}>
           {PUBLISHED_LOCALES.map((item) => {
             const href = switchLocalePath(location, item);
             const selected = language === item;
@@ -119,7 +119,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <header className="quietbox-header mx-auto flex w-full max-w-[1240px] items-center justify-between gap-4 px-5 py-5 sm:px-8 lg:px-10">
         <BrandMark />
         <div className="flex items-center gap-4">
-          <nav aria-label="Primary navigation" className="hidden items-center gap-4 text-xs font-medium text-[hsl(var(--muted-foreground))] md:flex">
+          <nav aria-label={bundle.a11y.primaryNav} className="hidden items-center gap-4 text-xs font-medium text-[hsl(var(--muted-foreground))] md:flex">
             <Link href={localizedPath(language, 'how-it-works')} className="hover:text-[hsl(var(--foreground))]">
               {bundle.nav.howItWorks}
             </Link>
@@ -145,7 +145,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <footer className="quietbox-footer mx-auto flex w-full max-w-[1240px] flex-col gap-4 px-5 py-8 text-xs text-[hsl(var(--muted-foreground))] sm:px-8 lg:flex-row lg:items-center lg:justify-between lg:px-10">
         <span>{bundle.home.footer}</span>
         <nav
-          aria-label="Footer links"
+          aria-label={bundle.a11y.footerLinks}
           className="flex flex-wrap items-center gap-4 font-mono text-[10px] uppercase tracking-[0.12em]"
         >
           <Link href={localizedPath(language, 'how-it-works')} className="hover:text-[hsl(var(--foreground))]">
@@ -327,7 +327,7 @@ export function MessageRow({
   selected: boolean;
   onClick: () => void;
 }) {
-  const { language } = useI18n();
+  const { bundle, language } = useI18n();
   const when = new Intl.DateTimeFormat(language, { hour: 'numeric', minute: '2-digit' }).format(
     new Date(message.receivedAt),
   );
@@ -366,7 +366,7 @@ export function MessageRow({
                 : 'font-semibold text-[hsl(var(--foreground))]'
             }`}
           >
-            {message.subject || '(no subject)'}
+            {message.subject || bundle.inbox.noSubject}
           </span>
           <span className="mt-1 block truncate text-xs text-[hsl(var(--muted-foreground))]">
             {message.preview}
@@ -378,8 +378,9 @@ export function MessageRow({
 }
 
 export function MessageListSkeleton() {
+  const { bundle } = useI18n();
   return (
-    <div className="space-y-px p-4" aria-label="Loading messages">
+    <div className="space-y-px p-4" aria-label={bundle.a11y.loadingMessages}>
       {[1, 2, 3, 4].map((item) => (
         <div key={item} className="flex gap-3 border-b border-[hsl(var(--border)/.6)] py-4">
           <span className="skeleton mt-1 size-2 rounded-full" />

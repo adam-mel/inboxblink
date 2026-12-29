@@ -8,11 +8,17 @@ import {
 } from '@/components/ui/toast';
 import { useToast } from '@/hooks/use-toast';
 
-export function Toaster() {
+export function Toaster({
+  label,
+  closeLabel,
+}: {
+  label?: string;
+  closeLabel?: string;
+} = {}) {
   const { toasts } = useToast();
 
   return (
-    <ToastProvider>
+    <ToastProvider label={label}>
       {toasts.map(function ({ id, title, description, action, ...props }) {
         return (
           <Toast key={id} {...props}>
@@ -23,7 +29,7 @@ export function Toaster() {
               )}
             </div>
             {action}
-            <ToastClose />
+            <ToastClose aria-label={closeLabel} />
           </Toast>
         );
       })}
